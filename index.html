@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTML5 Canvas Rotating-Pin Collision &amp; 2P Input Physics Sandbox</title>
+  <meta name="description" content="Interactive math visualizer and reference for angular pin-to-pin collision thresholds (2 * asin(r / R)) and frame-rate independent HTML5 Canvas arcade games." />
+  <style>
+    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; color: #0f172a; line-height: 1.6; background: #f8fafc; }
+    header, .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px 28px; margin-bottom: 22px; }
+    h1 { margin: 0 0 8px; font-size: 1.75rem; }
+    h2 { margin-top: 24px; font-size: 1.25rem; }
+    .cta { display: inline-block; margin-top: 10px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; padding: 9px 16px; border-radius: 10px; margin-right: 8px; }
+    .cta.secondary { background: #0f172a; }
+    canvas { display: block; margin: 12px auto; background: #0f172a; border-radius: 14px; cursor: pointer; max-width: 100%; }
+    code { background: #f1f5f9; padding: 2px 6px; border-radius: 5px; font-size: 0.9em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+    .grid a { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; color: #1e293b; text-decoration: none; font-weight: 500; }
+    .grid a:hover { border-color: #2563eb; color: #2563eb; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HTML5 Canvas Rotating-Pin Collision Sandbox</h1>
+    <p>Open-source math reference for exact angular arc-gap collision (<code>minθ = 2 · asin(r / R)</code>), delta-time clamping on 120Hz displays, and zero-ghosting 2-player keyboard layouts.</p>
+    <a class="cta" href="https://2pduel.com/games/coreball">Play Full 100-Level Coreball + 2P Duel →</a>
+    <a class="cta secondary" href="https://2pduel.com/">Explore All 2P Duel Games</a>
+  </header>
+
+  <section class="card">
+    <strong>Interactive Angular Threshold Demo:</strong> Click the canvas or press <code>Space</code> to fire a test pin into the rotating core.
+    <canvas id="sim" width="520" height="300"></canvas>
+    <p id="status" style="text-align:center;margin:6px 0 0;font-weight:600;color:#334155;">Attached Pins: 4 · Safe Arc Threshold: 11.48°</p>
+  </section>
+
+  <h2>Live HTML5 Physics &amp; 2-Player Arcade Reference</h2>
+  <div class="grid">
+    <a href="https://2pduel.com/games/coreball">Coreball Game (Levels 1–100 &amp; 2P Mode)</a>
+    <a href="https://2pduel.com/">2P Duel — Same-Keyboard Browser Arcade</a>
+    <a href="https://2pduel.com/games/shove-kings">Shove Kings — Knockback Arena Physics</a>
+    <a href="https://2pduel.com/games/rollstorm">Rollstorm — High-Speed Obstacle Reflex</a>
+    <a href="https://2pduel.com/category/physics">HTML5 Physics Games Hub</a>
+    <a href="https://2pduel.com/category/2-player">2-Player Local Games Directory</a>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sim');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const R = 90, r = 9, cx = 260, cy = 140;
+    const minAngle = 2 * Math.asin(r / R);
+    let coreAngle = 0, pins = [0, Math.PI / 2, Math.PI, 1.5 * Math.PI], flash = 0;
+
+    function diff(a, b) {
+      let d = (a - b) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return Math.abs(d);
+    }
+    function shoot() {
+      const localAngle = (Math.PI / 2 - coreAngle + Math.PI * 4) % (Math.PI * 2);
+      const hit = pins.some((p) => diff(p, localAngle) < minAngle);
+      if (hit) {
+        flash = 14;
+        pins = [0, Math.PI / 2, Math.PI, 1.5 * Math.PI];
+        statusEl.textContent = 'Collision detected (< ' + (minAngle * 180 / Math.PI).toFixed(2) + '°)! Resetting ring.';
+      } else {
+        pins.push(localAngle);
+        statusEl.textContent = 'Attached Pins: ' + pins.length + ' · Safe Arc Threshold: ' + (minAngle * 180 / Math.PI).toFixed(2) + '°';
+      }
+    }
+    canvas.addEventListener('click', shoot);
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); shoot(); } });
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      coreAngle = (coreAngle + 1.65 * dt) % (Math.PI * 2);
+      ctx.fillStyle = flash > 0 ? '#7f1d1d' : '#0f172a';
+      if (flash > 0) flash--;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const p of pins) {
+        const a = p + coreAngle;
+        const px = cx + Math.cos(a) * R, py = cy + Math.sin(a) * R;
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
